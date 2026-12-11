@@ -1,0 +1,5 @@
+name,estimator,n_models,share_changed,size_median,size_max,target_median,share_models_one,share_models_five,share_flipped,share_models_flip
+real_estate_valuation,dtr,100,0.0004761904761904762,5.7214285714285715,10.74285714285714,38.4,0.01,0.01,,
+real_estate_valuation,rfr,100,0.4204761904761905,0.07385551948052438,4.095507406638227,38.4,0.32,0.0,,
+mammographic,dtc,100,,,,,,,0.0010843373493975904,0.07
+mammographic,rfc,100,,,,,,,0.0,0.0

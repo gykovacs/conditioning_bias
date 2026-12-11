@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "conditioning_bias"
+dynamic = ["version"]
+description = "Decision trees, random forests and gradient boosting that predict with either splitting operator, or with their exact average"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [
+    { name = "Gyorgy Kovacs", email = "gyuriofkovacs@gmail.com" },
+    { name = "Gabor Timar" },
+]
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "scikit-learn>=1.4"]
+classifiers = [
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+keywords = ["decision tree", "random forest", "gradient boosting", "scikit-learn"]
+
+[project.optional-dependencies]
+# everything the scripts in experiments/ import
+experiments = ["pandas", "joblib", "matplotlib", "common-datasets"]
+tests = ["pytest", "pytest-cov"]
+
+[project.urls]
+Repository = "https://github.com/gykovacs/conditioning_bias"
+
+[tool.setuptools]
+packages = ["conditioning_bias"]
+
+[tool.setuptools.dynamic]
+version = { attr = "conditioning_bias._version.__version__" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,108 +1,229 @@
-# Implementation of the study "The Conditioning Bias in Binary Decision Trees and Random Forests and Its Elimination"
+<div align="center">
 
-## Introduction
+# conditioning_bias
 
-In this repository, we share the all the implementations required for the complete reproduction of the results presented in the study.
+**Removing a hidden implementation choice from decision trees, random forests and gradient
+boosting**
 
-Citation:
+[![Tests](https://github.com/gykovacs/conditioning_bias/actions/workflows/pythonpackage.yml/badge.svg)](https://github.com/gykovacs/conditioning_bias/actions/workflows/pythonpackage.yml)
+[![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue)](pyproject.toml)
+[![scikit-learn](https://img.shields.io/badge/scikit--learn-%E2%89%A51.4-f7931e)](https://scikit-learn.org)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+[The problem](#the-problem) ·
+[Findings](#findings) ·
+[Installation](#installation) ·
+[Quick start](#quick-start) ·
+[Which models are affected](#which-models-are-affected) ·
+[Reproducing the paper](#reproducing-the-paper) ·
+[Citation](#citation)
+
+</div>
+
+---
+
+This repository accompanies the paper *The Conditioning Bias of Tree Models Trained on Small
+Data, and Its Removal* (G. Timár and Gy. Kovács). It contains the `conditioning_bias` package,
+which implements the remedy for scikit-learn models, and the pipeline and results that
+reproduce every table, figure and number of the paper.
+
+## The problem
+
+A binary tree places each threshold half-way between two observed values and routes a record
+to the left child by either
+
+| `x <= t` | `x < t` |
+|---|---|
+| scikit-learn | the R package `tree` |
+
+For a continuous feature the choice is immaterial. When a feature takes values on a lattice
+(an integer age, a count, an amount rounded to whole units), the mid-point of 2 and 4 is 3,
+itself a possible value, and a record with the value 3 goes left under one operator and right
+under the other. In the loan example of the paper, the same applicant is predicted to pay
+under `<=` and to default under `<`:
+
+<p align="center">
+  <img src="docs/tree_routes.png" alt="A decision tree in which an applicant with 3 dependents reaches the leaf 'pays' under the operator <= and the leaf 'defaults' under <" width="520">
+</p>
+
+The prediction thus depends on a convention of the software that the user did not choose. We
+call this dependence the **conditioning bias**.
+
+## Findings
+
+- **Lattice features are common.** They occur in 86% of the 44 binary classification and in
+  all 32 regression datasets of the UCI and KEEL repositories.
+- **Neither operator is better in general.** Coding a feature in the opposite direction
+  exchanges the two operators, and on 40 small real datasets neither cross-validation nor the
+  skewness of the features identifies the better one.
+- **The stake is largest for models trained on small data.** With 100 training records and the
+  depth selected by cross-validation, 7.2% to 30% of the models have more than 10<sup>-3</sup>
+  of their Brier score or R<sup>2</sup> at stake, and up to 1.2% more than 10<sup>-2</sup>. The
+  stake shrinks quickly as the training set grows:
+
+<p align="center">
+  <img src="docs/stake_by_training_size.png" alt="Share of models with a stake above 0.001, and the mean stake, against the number of training records, for decision trees and random forests" width="760">
+</p>
+
+- **Averaging the two operators removes the dependence without loss in expected score.** For
+  probabilities and regression values and any loss convex in the prediction, the average
+  never scores below the mean of the two operators. Computed exactly in compiled code, it
+  takes 1.07 to 1.30 times the time of a single prediction.
+
+## Installation
+
+```bash
+pip install .            # requires numpy, scipy, scikit-learn
+pip install ".[tests]"   # with the test dependencies
+```
+
+## Quick start
+
+The loan example of the paper, with scikit-learn's own decision tree:
+
+```python
+import numpy as np
+from sklearn.tree import DecisionTreeClassifier
+from conditioning_bias import predict_operator, predict_averaged, threshold_hits
+
+#             income (k), dependents
+X = np.array([[60, 1], [80, 1], [50, 2], [50, 4], [70, 4]])
+y = np.array([1, 0, 0, 1, 0])                        # 1: defaults, 0: pays
+tree = DecisionTreeClassifier(random_state=5).fit(X, y)
+
+applicant = np.array([[50, 3]])
+threshold_hits(applicant, tree)            # array([ True])  the prediction depends on the operator
+predict_operator(tree, applicant, "<=")    # [[1., 0.]]      pays      (= tree.predict_proba)
+predict_operator(tree, applicant, "<")     # [[0., 1.]]      defaults
+predict_averaged(tree, applicant)          # [[0.5, 0.5]]    no longer depends on the choice
+```
+
+### Any fitted scikit-learn tree model
+
+`predict_operator` and `predict_averaged` accept fitted `DecisionTree*`, `RandomForest*`,
+`ExtraTrees*` and `GradientBoosting*` models, and return class probabilities for classifiers
+and values for regressors.
+
+```python
+from sklearn.ensemble import RandomForestRegressor
+
+forest = RandomForestRegressor(random_state=0).fit(X_train, y_train)
+predict_averaged(forest, X_new)                  # exact average of the two operators
+predict_averaged(forest, X_new, method="half")   # half of the trees with each operator
+```
+
+**Exact averaging at almost no cost.** The paths of the two operators coincide until the first
+node whose threshold equals the record's value. `predict_averaged` traverses every tree once
+and traverses again only the records that reach such a node, typically a small fraction, so
+it costs barely more than a single prediction.
+
+### Unmodified inference engines
+
+```python
+from conditioning_bias import shift_thresholds
+
+leq = shift_thresholds(forest, "<=")   # scikit-learn's own predict now implements '<='
+lt = shift_thresholds(forest, "<")     # ... and '<', ties up to rounding included
+(leq.predict(X_new) + lt.predict(X_new)) / 2   # the exact average, with two engine calls
+```
+
+A threshold computed in double precision from single precision values can miss a lattice
+value by a rounding error, so a record counts as at a threshold when it equals the threshold
+rounded to single precision (`is_tie`); every function of the package uses this definition.
+
+### Drop-in estimators
+
+```python
+from conditioning_bias import OperatorRandomForestClassifier
+
+model = OperatorRandomForestClassifier(mode="avg", random_state=0).fit(X_train, y_train)
+model.predict_proba(X_new)
+model.set_mode("<").predict(X_new)    # modes: "<=", "<", "avg", and "avg_half" for forests
+```
+
+`OperatorDecisionTreeClassifier`, `OperatorDecisionTreeRegressor`,
+`OperatorRandomForestClassifier` and `OperatorRandomForestRegressor` subclass their
+scikit-learn counterparts, so they work with `clone`, pipelines and grid search.
+
+### When the inference engine cannot be changed
+
+`x < t` holds exactly when `-x <= -t` does not. Mirroring a model (swapping the children and
+negating the threshold of every node) gives the other operator through an **unmodified**
+engine, for example a deployment service or a no-code platform:
+
+```python
+from conditioning_bias import mirror
+
+mirror(model).predict(-X_new)    # == predict_operator(model, X_new, "<")
+```
+
+If not even the fitted model is accessible, a model trained on `-X` gives the other operator:
+exactly under deterministic tie-breaking, and in distribution when ties between equally good
+splits are resolved at random, as in scikit-learn.
+
+## Which models are affected
+
+The effect needs thresholds at mid-points that can coincide with feature values:
+
+| Model | Thresholds | Affected |
+|---|---|---|
+| `DecisionTree*`, `RandomForest*` | mid-points of the values in a node | yes |
+| `GradientBoosting*` | mid-points of the values in a node | yes |
+| `HistGradientBoosting*` | mid-points of consecutive values of the whole training set | only for values absent from the training data |
+| `ExtraTrees*` | drawn at random | no |
+
+`lattice_features(X)` flags the features with values on a lattice: some observed
+value `v` has observed values at both `v - r` and `v + r`, so a mid-point threshold can
+coincide with a value.
+
+## Reproducing the paper
+
+The repository contains the implementation and everything needed to reproduce the results of
+the paper: the experiment pipeline, the results it produced, and the tables, figures and
+numbers it derives from them.
+
+```bash
+conda create -n conditioning-bias python=3.11 && conda activate conditioning-bias
+pip install -r requirements-lock.txt
+pip install -e . --no-deps
+
+cd experiments
+make paper    # seconds: every table, figure and number of the paper, from results/
+make smoke    # a few minutes: the whole pipeline on a tiny configuration, run twice and compared
+make all      # the full study from scratch: a few hours on 16 cores
+```
+
+Every table, figure and number of the paper is generated by the pipeline and written to
+`results/paper/`; `numbers.tex` holds one macro per statistic quoted in the text, so the paper
+contains no hand-typed statistic. `make paper` regenerates them from the results in this
+repository, and `make all` reruns the experiments (results already present with the same
+configuration and code are reused; delete `results/` to recompute everything). The dataset
+pools are frozen with checksums, the environment is pinned, and results do not depend on the
+number of worker processes. See [`experiments/README.md`](experiments/README.md).
+
+## Repository layout
+
+```
+conditioning_bias/   the package
+docs/                the figures of this README
+experiments/         the pipeline of the paper (Makefile, run, analyze, tables, figures)
+results/raw/         the output of every experiment, with run manifests (code hashes)
+results/derived/     the analysed results the tables and figures are made from
+results/paper/       the tables, figures and numbers.tex of the paper
+tests/               tests of the package and of the pipeline
+```
+
+## Citation
 
 ```bibtex
 @article{conditioning-bias,
     author = {G\'abor Tim\'ar and Gy\"orgy Kov\'acs},
-    title = {The Conditioning Bias in Binary Decision Trees and Random Forests and Its Elimination},
-    year = {2023}
+    title  = {The Conditioning Bias of Tree Models Trained on Small Data, and Its Removal},
+    year   = {2026},
+    note   = {Under review}
 }
 ```
 
-## Contents
+## License
 
-The contents of the repository:
-
-* `conditioning_bias`: the Python package containing the implementations of the proposed methods;
-* `study`: the notebooks that can be used to reproduce the results of the study.
-
-## Reproducing the results
-
-In this section, we provide a detailed description of how to reproduce the study.
-
-### Prerequisites
-
-First, clone the repository:
-
-```bash
-> git clone
-```
-
-Create a new Python virtual environment (we use the `conda` environment manager):
-
-```bash
-> conda create -n conditioning-bias python==3.11 jupyter ipykernel
-```
-
-Activate the environment:
-
-```bash
-> conda activate conditioning-bias
-```
-
-Enter the repository and install the package:
-
-```bash
-> cd conditioning-bias
-> pip install .
-```
-
-### Executing the steps of the analysis
-
-The study consists of multiple steps, each generating .csv files containing the results. These data files are too large for a code repository, therefore, they are not added. There are two options for the reproduction:
-
-* One can download the data files from the link https://drive.google.com/file/d/1HXWi-sMyJaSoExeLb7h1wdoAEQufEY-C/view?usp=sharing and copy them into the `study/data` folder. Then, any step of the study (see below) can be executed.
-* One can execute each step of the study, and regenerate these data files. Dut to the fixed random seeds, all results should be identical.
-
-#### Jupyter
-
-The main steps of the study are arranged as individual Jupyter notebooks. In order to execute them, fire up Jupyter or any IDE supporting the notebook, and activate the `conditioning-bias` kernel to be used.
-
-#### Configuration
-
-The entire experiment can be configured by overwriting the variables in the [study/config.py](study/config.py) module.
-
-#### Datasets
-
-The datasets are loaded and filtered through the tools of the `common-datasets` package.  The filtering parameters can be adjusted in the [study/config.py](study/config.py) module. For the ease of use, some preprocessing is applied in the [study/datasets.py](study/datasets.py) module.
-
-#### Step 0 - The decision tree used for illustration
-
-The decision tree used for illustration in the paper is constructed in the notebook [study/000-illustration-decision-tree.ipynb](study/000-illustration-decision-tree.ipynb)
-
-#### Step 1 - Model selection
-
-In this step, the cross-validated model selection is carried out. The notebooks [study/001-model-selection-md.ipynb](study/001-model-selection-md.ipynb) and [study/001-model-selection-msl.ipynb](study/001-model-selection-msl.ipynb) execute the evaluation on a range of `max_depth` and `min_samples_leaf` parameters. Then, the [study/001-optimal-parameters.ipynb](study/001-optimal-parameters.ipynb) notebook summarizes the results and determines the best hyperparameter for each dataset. The results are saved in the configurable `data_dir` folder as .csv files. The abberviations `dtc`, `dtr`, `rfc` and `rfr` refer to decision tree classification, decision tree regression, random forest classification and random forest regression, respectively.
-
-#### Step 2 - Generating the summary of the datasets
-
-The summary of the datasets (including the selected hyperparameters) is generated by the notebook [study/002-dataset-summary.ipynb](study/002-dataset-summary.ipynb). The results are Latex files in the configurable `tab_dir` folder.
-
-#### Step 3 - Checking the attributes of the toy datasets in `sklearn`
-
-The notebook [study/003-sklearn-datasets.ipynb](study/003-sklearn-datasets.ipynb) checks the features of the toy datasets available in the `sklearn` package.
-
-#### Step 4 - Generating the statistics of nodes with thresholds on domain values
-
-The notebook [study/004-lattice-split-counts.ipynb](study/004-lattice-split-counts.ipynb) determines the proportions of decision tree nodes with thresholds falling on feature domain values. The results are .csv files in the configurable `data_dir` folder.
-
-#### Step 5 - The cross-validated evaluation of all variations of the estimators
-
-The notebook [study/005-evaluation.ipynb](study/005-evaluation.ipynb) carries out the extensive evaluation of all variations of the estimators. By default, 400 times repeated 5-fold cross-validation is carried out, however, the parameters of the evaluation are configurable. The results are generated as .csv files in the `data_dir` folder. The execution time of the notebook is about 8 hours on ordinary computing equipment.
-
-#### Step 6 - The distributions of AUC and r2 scores
-
-The notebook [study/006-distributions.ipynb](study/006-distributions.ipynb) generates the illustration figures for the distributions of the AUC and r2 scores on certain datasets. The figures are saved in the configurable `figure_dir` folder.
-
-#### Step 7 - The analysis of the results regarding the existence of the bias
-
-The analysis of the results regarding the existence of the conditioning bias is carried out in the notebook [study/007-analysis-presence.ipynb](study/007-analysis-presence.ipynb). The result is a Latex table produced in the configurable `tab_dir` folder.
-
-#### Step 8 - The analysis of the results regarding the performance of the proposed method
-
-The analysis of the results of the proposed method is carried out in the notebook [study/008-analysis-proposed-method.ipynb](study/008-analysis-proposed-method.ipynb). The result is a Ltex table produced in the configurable `tab_dir` folder.
+[MIT](LICENSE)

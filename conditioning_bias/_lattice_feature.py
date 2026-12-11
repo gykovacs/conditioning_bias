@@ -1,8 +1,10 @@
 """
-This module implements the lattice feature test
+Detection of features susceptible to the conditioning bias: features with values on a lattice
 """
 
 import numpy as np
+
+__all__ = ["lattice_feature", "lattice_features", "count_lattice_splits"]
 
 
 def lattice_feature(x: np.array, threshold=1) -> bool:

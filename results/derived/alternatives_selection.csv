@@ -1,0 +1,3 @@
+estimator,n_models,select_n_informative,select_rate,sel_minus_avg_mean,n_datasets_sel_better,n_datasets_avg_better,n_datasets_sel_sig_better,n_datasets_avg_sig_better
+dtc,2000,47,0.6382978723404256,-0.00027767506929569853,4,11,0,0
+rfc,2000,1863,0.5405260332796564,1.1736204928130877e-05,9,11,1,0

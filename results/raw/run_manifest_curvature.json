@@ -1,0 +1,180 @@
+{
+  "stage": "curvature",
+  "arguments": {
+    "results_dir": "/home/gykovacs/workspaces/research/conditioning_bias_research/results",
+    "jobs": 14,
+    "smoke": false
+  },
+  "code_hash": "849268621931f4af",
+  "config": {
+    "RANDOM_SEED": 5,
+    "MAX_DEPTH_GRID": [
+      null,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "TRAIN_SIZE": 0.9,
+    "TEST_TRAIN_RATIO": 0.1111111111111111,
+    "N_REPEATS": 100,
+    "N_REPEATS_LARGE": 20,
+    "INNER_FOLDS": 5,
+    "MIN_HIT_FOR_SCORE": 5,
+    "MIN_SPLITS_FOR_HIT_TEST": 5,
+    "ESTIMATORS": [
+      "dtc",
+      "rfc",
+      "dtr",
+      "rfr"
+    ],
+    "IS_FOREST": {
+      "dtc": false,
+      "rfc": true,
+      "dtr": false,
+      "rfr": true
+    },
+    "IS_CLASSIFICATION": {
+      "dtc": true,
+      "rfc": true,
+      "dtr": false,
+      "rfr": false
+    },
+    "TASK_ESTIMATORS": {
+      "classification": [
+        "dtc",
+        "rfc"
+      ],
+      "regression": [
+        "dtr",
+        "rfr"
+      ]
+    },
+    "ESTIMATOR_LABELS": {
+      "dtc": "DT classif.",
+      "rfc": "RF classif.",
+      "dtr": "DT regr.",
+      "rfr": "RF regr."
+    },
+    "BOOSTING_SPLITS": 20,
+    "BOOSTING_DEPTHS": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      8,
+      10
+    ],
+    "SYNTH_N_TEST": 50000,
+    "SYNTH_N_REPLICATES": 100,
+    "SYNTH_N_REPLICATES_TAIL": 1000,
+    "SYNTH_TAIL_MAX_N_TRAIN": 200,
+    "SYNTH_N_ESTIMATORS": 100,
+    "SYNTH_DEFAULT_N_TRAIN": 500,
+    "SYNTH_DEFAULT_DEPTH": 8,
+    "SYNTH_DEFAULT_DOMAIN": 11,
+    "SYNTH_DOMAIN_SWEEP": [
+      5,
+      11,
+      21,
+      51
+    ],
+    "SYNTH_DEPTH_SWEEP": [
+      3,
+      5,
+      8,
+      12,
+      null
+    ],
+    "SYNTH_NTRAIN_SWEEP": [
+      100,
+      200,
+      500,
+      2000,
+      10000
+    ],
+    "SYNTH_NTRAIN_DEPTHS": [
+      8,
+      null
+    ],
+    "ALPHA": 0.05,
+    "SMOKE": {
+      "n_repeats": 3,
+      "datasets_per_task": 2,
+      "boosting_splits": 2,
+      "synth_n_test": 2000,
+      "synth_n_replicates": 4,
+      "synth_n_replicates_tail": 6,
+      "synth_n_estimators": 10
+    }
+  },
+  "environment": {
+    "git_commit": "43e8ef453fb9fab67d331573c60f690c141b0d7f",
+    "git_dirty": false,
+    "git_staged_tree": "5b963a100f98f4dae7b9233e61ad7dee77dcee13",
+    "python": "3.11.0",
+    "platform": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "packages": {
+      "numpy": "2.2.4",
+      "scipy": "1.15.2",
+      "scikit-learn": "1.6.1",
+      "pandas": "2.2.3",
+      "joblib": "1.4.2",
+      "matplotlib": "3.10.1",
+      "common-datasets": "0.3.10",
+      "conditioning_bias": "0.0.1"
+    }
+  },
+  "started": "2026-11-30T16:59:12+0100",
+  "finished": "2026-11-30T17:23:13+0100",
+  "computed": [
+    "curvature/dtc_uniform_concave",
+    "curvature/dtc_uniform_linear",
+    "curvature/dtc_uniform_convex",
+    "curvature/dtc_low_concave",
+    "curvature/dtc_low_linear",
+    "curvature/dtc_low_convex",
+    "curvature/dtc_high_concave",
+    "curvature/dtc_high_linear",
+    "curvature/dtc_high_convex",
+    "curvature/rfc_uniform_concave",
+    "curvature/rfc_uniform_linear",
+    "curvature/rfc_uniform_convex",
+    "curvature/rfc_low_concave",
+    "curvature/rfc_low_linear",
+    "curvature/rfc_low_convex",
+    "curvature/rfc_high_concave",
+    "curvature/rfc_high_linear",
+    "curvature/rfc_high_convex",
+    "curvature/dtr_uniform_concave",
+    "curvature/dtr_uniform_linear",
+    "curvature/dtr_uniform_convex",
+    "curvature/dtr_low_concave",
+    "curvature/dtr_low_linear",
+    "curvature/dtr_low_convex",
+    "curvature/dtr_high_concave",
+    "curvature/dtr_high_linear",
+    "curvature/dtr_high_convex",
+    "curvature/rfr_uniform_concave",
+    "curvature/rfr_uniform_linear",
+    "curvature/rfr_uniform_convex",
+    "curvature/rfr_low_concave",
+    "curvature/rfr_low_linear",
+    "curvature/rfr_low_convex",
+    "curvature/rfr_high_concave",
+    "curvature/rfr_high_linear",
+    "curvature/rfr_high_convex"
+  ],
+  "reused": []
+}
