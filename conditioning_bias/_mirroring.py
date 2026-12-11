@@ -15,7 +15,6 @@ import copy
 
 import numpy as np
 from sklearn.ensemble import GradientBoostingClassifier, GradientBoostingRegressor
-from sklearn.tree._tree import Tree
 
 from ._inference import _check_operator
 
@@ -26,8 +25,9 @@ def _rebuild(tree, nodes, state):
     """A copy of a fitted tree with the node array replaced."""
     state["nodes"] = nodes
     state["values"] = state["values"].copy()
-    n_classes = np.atleast_1d(tree.tree_.n_classes).astype(np.intp)
-    new_tree = Tree(tree.tree_.n_features, n_classes, tree.tree_.n_outputs)
+    # the constructor arguments of the installed scikit-learn version (1.10 added n_categories)
+    cls, args = tree.tree_.__reduce__()[:2]
+    new_tree = cls(*args)
     new_tree.__setstate__(state)
     new = copy.copy(tree)
     new.tree_ = new_tree
